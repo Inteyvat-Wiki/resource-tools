@@ -1,0 +1,20 @@
+{
+  "name": "@inteyvat-wiki/resource-tools",
+  "version": "0.1.0",
+  "description": "Explicit, auditable AnimeStudio resource extraction and PNG validation tools",
+  "license": "MIT",
+  "author": "Inteyvat-Wiki",
+  "repository": { "type": "git", "url": "https://github.com/Inteyvat-Wiki/resource-tools.git" },
+  "type": "commonjs",
+  "main": "./index.cjs",
+  "module": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": { "types": "./index.d.ts", "import": "./index.mjs", "require": "./index.cjs" },
+    "./package.json": "./package.json"
+  },
+  "bin": { "resource-tools": "./bin/resource-tools.cjs" },
+  "files": ["index.cjs", "index.mjs", "index.d.ts", "lib", "bin", "scripts/build-helper.cjs", "helpers/AnimeStudio/Program.cs", "helpers/AnimeStudio/ResourceTools.Bridge.csproj", "dist/bridge/ResourceTools.Bridge.dll", "dist/bridge/build-info.json", "README.md", "docs", "LICENSE", "NOTICES.md", "LICENSES"],
+  "scripts": { "test": "node --test test/*.test.cjs", "build:helper": "node scripts/build-helper.cjs", "prepack": "npm run build:helper" },
+  "engines": { "node": ">=20" }
+}
