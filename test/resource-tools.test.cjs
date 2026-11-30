@@ -120,6 +120,59 @@ test('XML image identity refuses ambiguous offsets rather than claiming offset p
     assert.throws(()=>api.assetMapXml([entries[0],missing]),/Ambiguous image Offset/);
     assert(!api.assetMapXml([entries[0]]).includes('<Offset>'));
 });
+test('XML offset ambiguity cannot be hidden by equivalent PathID or source spellings', t => {
+    const options=extraction(t); let calls=0;
+    t.mock.method(child,'spawnSync',()=>{calls++;throw new Error('Extractor must not start');});
+    const entry={...options.entries[0],PathID:'139585122173975821'};
+    const aliases=[{...entry,PathID:'0139585122173975821'},
+        {...entry,Source:path.dirname(entry.Source)+path.sep+'.'+path.sep+path.basename(entry.Source)}];
+    if(process.platform==='win32') aliases.push({...entry,Source:entry.Source.toUpperCase()},
+        {...entry,Source:entry.Source.replaceAll('\\','/')});
+    for(const alias of aliases) {
+        for(const Offset of [20,undefined]) {
+            const entries=[entry,{...alias,Offset}];
+            assert.throws(()=>api.assetMapXml(entries),/Ambiguous image Offset/);
+            assert.throws(()=>api.extractResources({...options,entries}),/Ambiguous image Offset/);
+            assert(!fs.existsSync(options.output));
+        }
+        // Equal offsets remain valid and XML retains the caller's original fields.
+        const xml=api.assetMapXml([entry,alias]);
+        assert(xml.includes(`<PathID>${alias.PathID}</PathID>`));
+        assert(xml.includes(`<Source>${alias.Source}</Source>`));
+        assert(!xml.includes('<Offset>'));
+    }
+    for(const [PathID,alias] of [['-123','-0123'],['0','-0']])
+        assert.throws(()=>api.assetMapXml([{...entry,PathID},{...entry,PathID:alias,Offset:20}]),/Ambiguous image Offset/);
+    assert.equal(calls,0);
+});
+test('repeated offsets keep different source, type, name and lossless PathID identities distinct', t => {
+    const options=extraction(t), entry={...options.entries[0],PathID:'139585122173975821'};
+    const otherInput=path.join(path.dirname(options.output),'other-input');fs.mkdirSync(otherInput);
+    const otherSource=path.join(otherInput,path.basename(entry.Source));fs.writeFileSync(otherSource,'other synthetic block');
+    const entries=[entry,{...entry,Source:otherSource},
+        {...entry,PathID:'139585122173975822'}, {...entry,Type:'Texture2D'}, {...entry,Name:'UI_Other'}];
+    assert.equal((api.assetMapXml(entries).match(/<Asset>/g)||[]).length,entries.length);
+    // Distinct full identities must not be rejected even when their offsets differ.
+    assert.doesNotThrow(()=>api.assetMapXml(entries.map((row,i)=>({...row,Offset:10+i}))));
+    mockStudio(t,emitImages);
+    const report=api.extractResources({...options,entries});
+    assert.equal(report.status,'complete');assert.equal(report.entries.length,entries.length);
+    assert.equal(report.inputs.length,2);
+    assert.equal(report.validation.candidates.find(row=>row.name===entry.Name).images.length,4);
+});
+test('image plans accept missing Offset and collapse signed zero before batching', t => {
+    const options=extraction(t), {Offset, ...entry}=options.entries[0];
+    mockStudio(t,emitImages);
+    const report=api.extractResources({...options,entries:['-0','00','0'].map(PathID=>({...entry,PathID}))});
+    assert.deepEqual(report.entries,[{...entry,PathID:'0'}]);
+    assert.equal(report.batches.length,1);
+    assert(fs.readFileSync(report.batches[0].xml,'utf8').includes('<PathID>0</PathID>'));
+});
+test('XML rejects non-decimal, non-string and out-of-range IDs even without extraction', t => {
+    const entry=extraction(t).entries[0];
+    for (const PathID of [1,1n,'',' 1','+1','0x01','1e2','9223372036854775808','-9223372036854775809'])
+        assert.throws(()=>api.assetMapXml([{...entry,PathID}]), /Int64/);
+});
 test('zero exit without PNG is a failure with an audit report', t => {
     const options=extraction(t);mockStudio(t,()=>({status:0}));
     assert.throws(()=>api.extractResources(options),/Incomplete/);

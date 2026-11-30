@@ -68,8 +68,13 @@ const report = extractResources({
 Entries are supplied by the caller's upstream resource resolver. This package
 does not resolve game table IDs, resource hashes, version-specific index
 layouts, Miliastra/profile-frame fields or Wiki image references. `PathID` is a
-decimal **string** to preserve Int64 precision; `Offset` is a safe nonnegative
-integer. Inputs are read-only. Relative input/output configuration is resolved
+decimal **string** to preserve Int64 precision. Extraction plans normalize it before
+deduplication and hashing (for example, `"-00042"` becomes `"-42"` and `"-0"`
+becomes `"0"`); reports, raw metadata and map ID filters use that same spelling.
+Inventory objects and lookup references require canonical strings.
+`Offset` is a safe nonnegative integer: optional for image conversion, required
+for serialized, payload, Lua, mesh and sprite-object extraction. Only serialized
+extraction accepts `includeTypeTree: true`. Inputs are read-only. Relative input/output configuration is resolved
 from the caller's working directory; exact entry `Source` must be absolute.
 
 **Image XML precision:** the existing, locally verified AnimeStudio XML path
@@ -77,7 +82,11 @@ serializes `Name`, `Container`, `Type`, `PathID`, and `Source` only. It does not
 serialize or enforce `Offset`. For images, Offset is provenance, not an extra
 CLI discriminator. Both `assetMapXml` and image extraction reject supplied
 entries with identical Name/Type/PathID/Source but different Offset (including
-missing versus present Offset), instead of silently mixing them. The caller's
+missing versus present Offset), instead of silently mixing them. This check
+compares PathID losslessly by integer value and Source by normalized path
+(case-insensitive on Windows), so equivalent ID/path spellings cannot hide
+an offset conflict. Standalone `assetMapXml` retains the supplied field values;
+XML produced from an extraction plan uses its normalized entries. The caller's
 upstream resolver must establish that these XML identity fields uniquely
 identify the requested image in the source; this package cannot prove the
 absence of undisclosed same-identity objects at other offsets. A single-entry

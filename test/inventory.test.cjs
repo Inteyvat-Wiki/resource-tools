@@ -77,6 +77,22 @@ test('ambiguous or missing CABs and objects remain explicit, including duplicate
     inventory.files.push(structuredClone(first));
     assert.equal(createResourceIndex(inventory).resolve({...p,fileID:0}).status,'ambiguous-origin');
 });
+test('same offsets and PathIDs in different bundles resolve by full source or external CAB identity', t => {
+    const {options,inventory}=fixture(t), first=inventory.files[0];
+    const second=file(path.join(path.dirname(options.sources[0]),'other-version',path.basename(first.Source)),cabB,first.Offset);
+    inventory.files.unshift(second); // The unrelated same-offset file comes first.
+    first.metadata.externals=[{fileID:1,fileName:cabB}];
+    const pointer={Source:first.Source,Offset:first.Offset,fileID:0,PathID:object().PathID};
+    const index=createResourceIndex(inventory);
+    assert.equal(index.resolve(pointer).entry.Source,first.Source);
+    assert.equal(index.resolve({...pointer,Source:second.Source}).entry.Source,second.Source);
+    assert.equal(index.resolve({...pointer,fileID:1}).entry.Source,second.Source);
+    assert.equal(index.resolve({...pointer,Source:first.Source+'.missing'}).status,'missing-origin');
+    inventory.files.push(file(first.Source+'.duplicate',cabB,first.Offset));
+    assert.equal(createResourceIndex(inventory).resolve({...pointer,fileID:1}).status,'ambiguous-file');
+    inventory.files.push({...structuredClone(first),metadata:{...first.metadata,name:'CAB-other'}});
+    assert.equal(createResourceIndex(inventory).resolve(pointer).status,'ambiguous-origin');
+});
 test('malformed or lossy references and reordered external tables are rejected', t => {
     const {inventory}=fixture(t), first=inventory.files[0], index=createResourceIndex(inventory);
     const p={Source:first.Source,Offset:10,fileID:0,PathID:'1'};

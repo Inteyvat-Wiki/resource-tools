@@ -30,7 +30,8 @@ test('map name filters travel through stdin, not command-line length-limited arg
         return {status:0};
     });
     assert.throws(()=>readAssetMap({studio:options.studio,map,output,pathIDs:[-8724748406799300048]}), /lossless Int64/);
-    assert.deepEqual(readAssetMap({studio:options.studio,map,output,names,pathIDs,containers,dotnet:'fake-dotnet'}).entries, []);
+    const aliases = ['-0' + pathIDs[0].slice(1)];
+    assert.deepEqual(readAssetMap({studio:options.studio,map,output,names,pathIDs:aliases,containers,dotnet:'fake-dotnet'}).entries, []);
     assert.throws(()=>readAssetMap({studio:options.studio,map,output}),/already exists/);
 });
 test('bridge failures never fall back to PowerShell or build on the consumer machine', t => {

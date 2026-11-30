@@ -4,6 +4,7 @@ export type AssetType = 'Sprite' | 'Texture2D' | 'TextAsset' | 'MiHoYoBinData' |
     | 'MonoBehaviour' | 'MonoScript' | 'Material' | 'Shader' | 'Mesh';
 /** Maps/inventories can contain other types; each extractor validates its supported subset. */
 export interface AssetEntry {Name: string; Container?: string; Type: string; PathID: string; Source: string; Offset?: number}
+export interface ExactAssetEntry extends AssetEntry {Offset: number}
 export interface InputHash {file: string; bytes: number; sha256: string}
 export interface ImageCandidate extends ValidatedPng {name: string; kind?: string; file: string; pixels: number}
 export interface Diagnostic {name?: string; kind?: string; file?: string; reason: string; detail?: string}
@@ -17,9 +18,11 @@ export interface ImportReport {schema: number; selection: string; mode: string; 
     images: ImageCandidate[]; candidates: Array<{name: string; images: ImageCandidate[]}>;
     diagnostics: Diagnostic[]; ignoredPngs: number; imported: number}
 export interface ExtractOptions {entries: AssetEntry[]; output: string; studio: string; game: string;
-    selection?: 'preserve' | 'largest'; timeoutMs?: number; inputs?: string[]; dotnet?: string}
-export interface RawExtractOptions extends Omit<ExtractOptions, 'selection'> {format: 'serialized' | 'payload'; includeTypeTree?: boolean}
-export interface RawMetadata {schema: number; format: 'serialized' | 'payload'; entry: AssetEntry; bytes: number;
+    selection?: 'preserve' | 'largest'; timeoutMs?: number; inputs?: string[]; dotnet?: string; includeTypeTree?: false}
+export interface ExactExtractOptions extends ExtractOptions {entries: ExactAssetEntry[]}
+export type RawExtractOptions = Omit<ExactExtractOptions, 'selection' | 'includeTypeTree'> & (
+    {format: 'serialized'; includeTypeTree?: boolean} | {format: 'payload'; includeTypeTree?: false});
+export interface RawMetadata {schema: number; format: 'serialized' | 'payload' | 'mesh' | 'sprite'; entry: ExactAssetEntry; bytes: number;
     typeTree: {status: 'not-requested' | 'unavailable' | 'exported'; file?: string};
     serializedFile: SerializedFileMetadata}
 export interface SerializedFileMetadata {name: string; unityVersion: string; formatVersion: number; endianness: number; targetPlatform: string;
@@ -30,12 +33,12 @@ export interface InspectOptions {nameTypes?: Array<'GameObject' | 'MonoScript'>;
 export interface InspectionReport {schema: number; kind: 'inventory'; status: string; output: string; sources: string[];
     inputs: InputHash[]; inventory: InputHash; fileCount: number; objectCount: number; [key: string]: unknown}
 export interface ObjectReference {Source: string; Offset: number; fileID: number; PathID: string}
-export type ReferenceResolution = {status: 'resolved'; entry: AssetEntry; object: InventoryObject; serializedFile: string}
+export type ReferenceResolution = {status: 'resolved'; entry: ExactAssetEntry; object: InventoryObject; serializedFile: string}
     | {status: 'null' | 'missing-origin' | 'ambiguous-origin' | 'invalid-file-id' | 'missing-file' | 'ambiguous-file' | 'missing-object' | 'ambiguous-object'};
 export function inspectResourceFiles(options: InspectOptions): {report: InspectionReport; inventory: ResourceInventory};
 export function createResourceIndex(inventory: ResourceInventory): {resolve(reference: ObjectReference): ReferenceResolution};
-export interface ExtractionReport {schema: number; kind: 'images' | 'lua' | 'raw'; status: string; output: string; entries: AssetEntry[];
-    inputs: InputHash[]; entries_sha256: string; validation?: ImportReport; resources?: Array<AssetEntry & InputHash & {metadata?: InputHash; typeTree?: InputHash}>;
+export interface ExtractionReport<Entry extends AssetEntry = AssetEntry> {schema: number; kind: 'images' | 'lua' | 'raw'; status: string; output: string; entries: Entry[];
+    inputs: InputHash[]; entries_sha256: string; validation?: ImportReport; resources?: Array<ExactAssetEntry & InputHash & {metadata?: InputHash; typeTree?: InputHash}>;
     [key: string]: unknown}
 export function imageName(value: unknown): {name?: string; reason?: string};
 export function crc32(bytes: Uint8Array): number;
@@ -46,11 +49,11 @@ export function selectImageEntries<T extends {Type: string | number}>(candidates
 export function assetMapXml(entries: AssetEntry[]): string;
 export function importResourceImages(options: ImportOptions): ImportReport;
 export function extractResources(options: ExtractOptions): ExtractionReport;
-export function extractLuaResources(options: ExtractOptions): ExtractionReport;
-export function extractRawResources(options: RawExtractOptions): ExtractionReport;
-export function extractMeshResources(options: ExtractOptions): ExtractionReport;
-export function extractSpriteResources(options: ExtractOptions): ExtractionReport;
-export function readAssetMap(options: {studio: string; map: string; output: string; types?: string[]; names?: string[]; pathIDs?: string[]; containers?: string[]; timeoutMs?: number; dotnet?: string}): {map: string; sha256: string; entries: AssetEntry[]};
+export function extractLuaResources(options: ExactExtractOptions): ExtractionReport<ExactAssetEntry>;
+export function extractRawResources(options: RawExtractOptions): ExtractionReport<ExactAssetEntry>;
+export function extractMeshResources(options: ExactExtractOptions): ExtractionReport<ExactAssetEntry>;
+export function extractSpriteResources(options: ExactExtractOptions): ExtractionReport<ExactAssetEntry>;
+export function readAssetMap(options: {studio: string; map: string; output: string; types?: string[]; names?: string[]; pathIDs?: string[]; containers?: string[]; timeoutMs?: number; dotnet?: string}): {map: string; sha256: string; entries: ExactAssetEntry[]};
 declare const api: {imageName: typeof imageName; crc32: typeof crc32; validatePng: typeof validatePng;
     readPngHeader: typeof readPngHeader; preferImage: typeof preferImage; selectImageEntries: typeof selectImageEntries;
     assetMapXml: typeof assetMapXml; importResourceImages: typeof importResourceImages; extractResources: typeof extractResources;
