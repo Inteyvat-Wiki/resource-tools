@@ -14,7 +14,7 @@
     "./package.json": "./package.json"
   },
   "bin": { "resource-tools": "./bin/resource-tools.cjs" },
-  "files": ["index.cjs", "index.mjs", "index.d.ts", "lib", "bin", "scripts/build-helper.cjs", "helpers/AnimeStudio/Program.cs", "helpers/AnimeStudio/ResourceTools.Bridge.csproj", "dist/bridge/ResourceTools.Bridge.dll", "dist/bridge/build-info.json", "README.md", "docs", "LICENSE", "NOTICES.md", "LICENSES"],
+  "files": ["index.cjs", "index.mjs", "index.d.ts", "lib", "bin", "assets/region-intros/UI_Activity_Fontaine_Panorama.png", "assets/region-intros/UI_Activity_Michiae_Bg.png", "assets/region-intros/UI_Activity_Chasm_Bg.png", "assets/region-intros/UI_Activity_Sumeru_Bg.png", "assets/region-intros/UI_Activity_Sumeru_CWSM_Bg.png", "assets/region-intros/UI_Activity_Sumeru_QHSD_Bg.png", "assets/region-intros/UI_Activity_Sumeru_TMHY_Bg.png", "scripts/build-helper.cjs", "helpers/AnimeStudio/Program.cs", "helpers/AnimeStudio/ResourceTools.Bridge.csproj", "dist/bridge/ResourceTools.Bridge.dll", "dist/bridge/build-info.json", "README.md", "LICENSE", "NOTICES.md", "LICENSES"],
   "scripts": { "test": "node --test test/*.test.cjs", "build:helper": "node scripts/build-helper.cjs", "prepack": "npm run build:helper" },
   "engines": { "node": ">=20" }
 }

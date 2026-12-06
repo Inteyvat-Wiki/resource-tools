@@ -62,4 +62,8 @@ try {
         }
     }
     if (result !== undefined) console.log(JSON.stringify(result, null, 2));
-} catch (error) { console.error(`${error.code ? error.code + ': ' : ''}${error.message}`); process.exitCode = 1; }
+} catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(error?.code ? `${error.code}: ${message}` : message);
+    process.exitCode = 1;
+}

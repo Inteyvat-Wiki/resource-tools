@@ -1,3 +1,4 @@
+export function resolveBundledImage(reference: string): string | undefined;
 export interface PngHeader {width: number; height: number; pixels: number; bytes: number}
 export interface ValidatedPng {width: number; height: number; bytes: number; sha256: string}
 export type AssetType = 'Sprite' | 'Texture2D' | 'TextAsset' | 'MiHoYoBinData' | 'GameObject' | 'Transform' | 'RectTransform'
@@ -9,6 +10,8 @@ export interface InputHash {file: string; bytes: number; sha256: string}
 export interface ImageCandidate extends ValidatedPng {name: string; kind?: string; file: string; pixels: number}
 export interface Diagnostic {name?: string; kind?: string; file?: string; reason: string; detail?: string}
 export interface ImportOptions {
+    /** If supplied, only the exact archived bytes are eligible, even in largest mode. */
+    expectedSha256?: Record<string, string>;
     directories: Array<string | {directory: string; kind?: string}>;
     wanted: string[] | Array<{name: string; kind?: string}> | Map<string, string | null | undefined>;
     selection?: 'preserve' | 'largest'; apply?: boolean; output?: string; reportFile?: string; inputs?: string[];
@@ -54,9 +57,24 @@ export function extractRawResources(options: RawExtractOptions): ExtractionRepor
 export function extractMeshResources(options: ExactExtractOptions): ExtractionReport<ExactAssetEntry>;
 export function extractSpriteResources(options: ExactExtractOptions): ExtractionReport<ExactAssetEntry>;
 export function readAssetMap(options: {studio: string; map: string; output: string; types?: string[]; names?: string[]; pathIDs?: string[]; containers?: string[]; timeoutMs?: number; dotnet?: string}): {map: string; sha256: string; entries: ExactAssetEntry[]};
+export interface ImagePathRequest {path: string; type?: 'Sprite' | 'Texture2D'}
+export interface ImagePathOptions extends Omit<ExtractOptions, 'entries' | 'selection' | 'includeTypeTree'> {
+    map: string; resourceRoot: string; requests: Array<string | ImagePathRequest>;
+    /** Verified full-path evidence for AssetMaps that store hashed containers. */
+    bindings?: ReadonlyMap<string, ExactAssetEntry[]>;
+}
+export interface ImagePathResult {file: string; images: Array<{path: string; entry: ExactAssetEntry; image: ImageCandidate; serializedFile: string}>}
+export function normalizeImageResourcePath(path: string): string;
+export function compareImageSize(a: Pick<ImageCandidate, 'width' | 'height' | 'bytes' | 'file'>, b: Pick<ImageCandidate, 'width' | 'height' | 'bytes' | 'file'>): number;
+export function findExportedImageCandidates(
+    batches: Array<{entries: AssetEntry[]; output?: string; validation: Pick<ImportReport, 'candidates' | 'images'>}>,
+    entry: AssetEntry, options?: {name?: string; serializedFile?: string}): ImageCandidate[];
+export function extractImagesByPath(options: ImagePathOptions): ImagePathResult;
 declare const api: {imageName: typeof imageName; crc32: typeof crc32; validatePng: typeof validatePng;
     readPngHeader: typeof readPngHeader; preferImage: typeof preferImage; selectImageEntries: typeof selectImageEntries;
     assetMapXml: typeof assetMapXml; importResourceImages: typeof importResourceImages; extractResources: typeof extractResources;
     extractSpriteResources: typeof extractSpriteResources; extractMeshResources: typeof extractMeshResources; extractLuaResources: typeof extractLuaResources; extractRawResources: typeof extractRawResources; readAssetMap: typeof readAssetMap;
-    inspectResourceFiles: typeof inspectResourceFiles; createResourceIndex: typeof createResourceIndex};
+    inspectResourceFiles: typeof inspectResourceFiles; createResourceIndex: typeof createResourceIndex;
+    normalizeImageResourcePath: typeof normalizeImageResourcePath; compareImageSize: typeof compareImageSize;
+    findExportedImageCandidates: typeof findExportedImageCandidates; extractImagesByPath: typeof extractImagesByPath};
 export default api;

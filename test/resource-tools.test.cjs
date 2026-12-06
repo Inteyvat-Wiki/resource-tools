@@ -8,10 +8,44 @@ const api = require('../index.cjs');
 const {runProcess} = require('../lib/safety.cjs');
 const {png, workspace, extraction} = require('./fixtures.cjs');
 
+test('candidate I/O and caller failures are not invalid PNGs', t => {
+    const directory = workspace(t), file = path.join(directory, 'UI_One.png');
+    fs.writeFileSync(file, png(2,2));
+    const options = {directories: [directory], wanted: ['UI_One']};
+    const error = Object.assign(new Error('read denied'), {code: 'EACCES'});
+    assert.throws(() => api.importResourceImages({...options, validateCandidate() { throw error; }}), e => e === error);
+    const read = fs.readFileSync;
+    t.mock.method(fs, 'readFileSync', (target, ...args) => {
+        if (target === file) throw error;
+        return read(target, ...args);
+    });
+    assert.throws(() => api.importResourceImages(options), e => e === error);
+});
+test('report failures retain the extraction cause and the secondary filesystem error', t => {
+    const {failWithReport} = require('../lib/safety.cjs');
+    const file = path.join(workspace(t), 'report.json'), error = new Error('extraction failed');
+    assert.throws(() => failWithReport(file, {}, error), e => e === error);
+    assert.equal(JSON.parse(fs.readFileSync(file)).error.message, error.message);
+    assert.throws(() => failWithReport(file, {}, error), e => e instanceof AggregateError
+        && e.cause === error && e.errors[0] === error && e.errors[1].code === 'EEXIST');
+});
+
 test('CJS and ESM expose the same pure API', async () => {
     const esm = await import('../index.mjs');
     for (const name of Object.keys(api)) assert.equal(esm[name], api[name]);
     assert.equal(api.crc32(Buffer.from('123456789')), 0xcbf43926);
+});
+test('only exact resource paths select the packaged Fontaine composite and historical backgrounds', () => {
+    const name = 'UI_Activity_Fontaine_Panorama.png', ref = 'region-intros/' + name;
+    const file = api.resolveBundledImage(ref);
+    const historical = api.resolveBundledImage('region-intros/UI_Activity_Michiae_Bg.png');
+    assert.ok(api.validatePng(fs.readFileSync(historical)).width > 0);
+    assert.equal(api.resolveBundledImage('region-intros/UI_Activity_ConfigTheSnezhnaya_7_2_Bg.png'), undefined);
+    assert.equal(api.resolveBundledImage('region-intros/../region-intros/UI_Activity_Michiae_Bg.png'), undefined);
+    const {width,height} = api.readPngHeader(file);
+    assert.deepEqual([width,height], [4812,1000]);
+    for (const other of [name, 'elsewhere/'+name, '/'+ref, '../'+ref, ref.toLowerCase(), ref+'.png'])
+        assert.equal(api.resolveBundledImage(other), undefined);
 });
 test('name safety and exact candidate priority retain original rules', () => {
     assert.deepEqual(api.imageName('folder\\UI_Exact.png'), {name:'UI_Exact'});
@@ -47,6 +81,11 @@ test('default keeps conflicting candidates; largest explicitly selects pixels be
     const small=png(52,64,{level:0}), large=png(206,248,{level:9}); assert(small.length>large.length);
     fs.writeFileSync(path.join(a,'UI_Test.png'),small); fs.writeFileSync(path.join(b,'UI_Test.png'),large);
     const options={directories:[a,b],wanted:['UI_Test']};
+    const pinned = {...options, expectedSha256: {UI_Test: api.validatePng(small).sha256}, selection: 'largest'};
+    assert.equal(api.importResourceImages(pinned).images[0].file, path.join(a,'UI_Test.png'));
+    assert.throws(()=>api.importResourceImages({...pinned, directories:[b], apply:true, output}), /Incomplete.*UI_Test/);
+    assert(!fs.existsSync(output));
+    assert.throws(()=>api.importResourceImages({...pinned, expectedSha256:{UI_Test:'typo'}}), /Invalid PNG pin/);
     const report=api.importResourceImages(options);
     assert.equal(report.candidates[0].images.length,2); assert.equal(report.images.length,0);
     assert.throws(()=>api.importResourceImages({...options,apply:true,output}),/ambiguous/);
